@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="EtkinlikApp"/>
+<meta name="theme-color" content="#6366f1"/>
+<meta name="description" content="Ogretmen icin ogrenci etkinlik degerlendirme uygulamasi"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+<title>Öğretmen Etkinlik Değerlendirme Sistemi</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; }
+  .tab-active { background: linear-gradient(135deg,#6366f1,#8b5cf6); color:white; }
+  .tab-inactive { background:#f1f5f9; color:#475569; }
+  .card { background:white; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.08); padding:20px; margin-bottom:16px; }
+  .btn-primary { background:linear-gradient(135deg,#6366f1,#8b5cf6); color:white; padding:8px 18px; border-radius:8px; border:none; cursor:pointer; font-weight:600; transition:.2s; }
+  .btn-primary:hover { opacity:.88; transform:translateY(-1px); }
+  .btn-secondary { background:#e2e8f0; color:#334155; padding:8px 18px; border-radius:8px; border:none; cursor:pointer; font-weight:600; transition:.2s; }
+  .btn-secondary:hover { background:#cbd5e1; }
+  .btn-danger { background:#ef4444; color:white; padding:6px 14px; border-radius:8px; border:none; cursor:pointer; font-weight:600; transition:.2s; }
+  .btn-danger:hover { background:#dc2626; }
+  .btn-success { background:#10b981; color:white; padding:8px 18px; border-radius:8px; border:none; cursor:pointer; font-weight:600; transition:.2s; }
+  .btn-success:hover { background:#059669; }
+  .btn-sm { padding:4px 10px; font-size:.8rem; }
+  input, select, textarea { border:1.5px solid #e2e8f0; border-radius:8px; padding:8px 12px; width:100%; outline:none; transition:.2s; font-size:.95rem; }
+  input:focus, select:focus, textarea:focus { border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.15); }
+  table { border-collapse:collapse; width:100%; }
+  th { background:linear-gradient(135deg,#6366f1,#8b5cf6); color:white; padding:10px 12px; text-align:left; font-weight:600; font-size:.85rem; }
+  td { padding:9px 12px; border-bottom:1px solid #f1f5f9; font-size:.9rem; }
+  tr:hover td { background:#f8fafc; }
+  .badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:.78rem; font-weight:600; }
+  .badge-green { background:#d1fae5; color:#065f46; }
+  .badge-blue { background:#dbeafe; color:#1e40af; }
+  .badge-red { background:#fee2e2; color:#991b1b; }
+  .badge-yellow { background:#fef3c7; color:#92400e; }
+  .badge-purple { background:#ede9fe; color:#5b21b6; }
+  .sidebar { background:linear-gradient(180deg,#1e1b4b,#312e81); min-height:100vh; width:220px; flex-shrink:0; }
+  .nav-item { padding:12px 20px; cursor:pointer; color:#c7d2fe; border-radius:8px; margin:4px 8px; transition:.2s; display:flex; align-items:center; gap:10px; font-weight:500; }
+  .nav-item:hover { background:rgba(255,255,255,.12); color:white; }
+  .nav-item.active { background:rgba(255,255,255,.18); color:white; }
+  .stat-card { background:white; border-radius:12px; padding:18px; box-shadow:0 2px 10px rgba(0,0,0,.07); border-left:4px solid; }
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:1000; display:flex; align-items:center; justify-content:center; }
+  .modal { background:white; border-radius:16px; padding:28px; width:90%; max-width:600px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+  .progress-bar { height:8px; border-radius:4px; background:#e2e8f0; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:4px; transition:width .5s; }
+  .checkbox-student { width:16px; height:16px; cursor:pointer; accent-color:#6366f1; }
+  .score-input { width:70px; text-align:center; }
+  #toast { position:fixed; bottom:24px; right:24px; z-index:9999; transform:translateX(200px); opacity:0; transition:.3s; }
+  #toast.show { transform:translateX(0); opacity:1; }
+  @media print { .no-print { display:none!important; } }
+  /* Mobile responsive */
+  @media (max-width: 640px) {
+    .sidebar { width: 64px; }
+    .sidebar .nav-label { display: none; }
+    .sidebar .app-title { display: none; }
+    .sidebar .nav-item { justify-content: center; padding: 14px 0; }
+    .sidebar .nav-item span { font-size: 1.4rem; }
+    .flex-1.p-6 { padding: 12px 8px; }
+    .modal { width: 96%; padding: 16px; }
+    .score-input { width: 50px; }
+  }
+  /* Safe area for notched phones */
+  body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+</style>
+</head>
+<body class="bg-gray-50">
+
+<div id="toast" class="bg-gray-800 text-white px-5 py-3 rounded-xl shadow-xl text-sm font-medium"></div>
+
+<div class="flex min-h-screen">
+  <!-- Sidebar -->
+  <div class="sidebar no-print">
+    <div class="p-6 pb-4">
+      <div class="text-white font-bold text-lg leading-tight">Etkinlik<br>Degerlendirme</div>
+      <div class="text-indigo-300 text-xs mt-1">Ogretmen Paneli</div>
+    </div>
+    <nav id="sideNav">
+      <div class="nav-item active" data-page="students">
+        <span>&#128101;</span> <span class="nav-label">Ogrenci Bilgileri</span>
+      </div>
+      <div class="nav-item" data-page="activities">
+        <span>&#128203;</span> <span class="nav-label">Etkinlik Yonetimi</span>
+      </div>
+      <div class="nav-item" data-page="evaluation">
+        <span>&#9998;</span> <span class="nav-label">Etkinlik Degerlendirme</span>
+      </div>
+      <div class="nav-item" data-page="reports">
+        <span>&#128202;</span> <span class="nav-label">Raporlama</span>
+      </div>
+    </nav>
+    <div class="px-3 mt-4">
+      <button id="installBtn" class="hidden w-full text-xs text-indigo-200 border border-indigo-400 rounded-lg py-2 px-2 hover:bg-indigo-700 transition">
+        &#11015; Uygulamay&#305; Kur
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="flex-1 p-6 overflow-auto">
+    <div id="page-students"></div>
+    <div id="page-activities" class="hidden"></div>
+    <div id="page-evaluation" class="hidden"></div>
+    <div id="page-reports" class="hidden"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal" class="modal-overlay hidden">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+// ==================== DATA STORE ====================
+var DB = {
+  get: function(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } },
+  set: function(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
+};
+
+var students = DB.get('students') || [];
+var activities = DB.get('activities') || [];
+var evaluations = DB.get('evaluations') || [];
+
+function save(){
+  DB.set('students', students);
+  DB.set('activities', activities);
+  DB.set('evaluations', evaluations);
+}
+
+function genId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+function toast(msg, type){
+  type = type || 'success';
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'px-5 py-3 rounded-xl shadow-xl text-sm font-medium text-white ' + (type==='error'?'bg-red-600':type==='warn'?'bg-yellow-600':'bg-emerald-600');
+  t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); }, 2500);
+}
+
+function getClasses(){
+  var s = {};
+  students.forEach(function(st){ s[st.cls]=true; });
+  return Object.keys(s).sort();
+}
+
+// ==================== MODAL ====================
+function openModal(html, onShow){
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modal').classList.remove('hidden');
+  if(onShow) onShow();
+}
+function closeModal(){ document.getElementById('modal').classList.add('hidden'); }
+document.getElementById('modal').addEventListener('click', function(e){ if(e.target.id==='modal') closeModal(); });
+
+// ==================== NAVIGATION ====================
+var currentPage = 'students';
+
+document.getElementById('sideNav').addEventListener('click', function(e){
+  var item = e.target.closest('.nav-item');
+  if(!item) return;
+  navigate(item.dataset.page);
+});
+
+function navigate(page){
+  currentPage = page;
+  document.querySelectorAll('.nav-item').forEach(function(i){ i.classList.toggle('active', i.dataset.page===page); });
+  ['students','activities','evaluation','reports'].forEach(function(p){
+    document.getElementById('page-'+p).classList.toggle('hidden', p!==page);
+  });
+  var renders = { students:renderStudents, activities:renderActivities, evaluation:renderEvaluation, reports:renderReports };
+  renders[page]();
+}
+
+// ==================== PAGE: STUDENTS ====================
+function renderStudents(){
+  var classes = getClasses();
+  var el = document.getElementById('page-students');
+  el.innerHTML = '<div class="mb-6"><h1 class="text-2xl font-bold text-gray-800">Ogrenci Bilgileri</h1><p class="text-gray-500 text-sm mt-1">Ogrencileri tek tek ekleyin veya toplu yapistirin</p></div>'
+  + '<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">'
+  + '<div class="card"><h2 class="font-bold text-gray-700 mb-4">Bireysel Ogrenci Ekle</h2><div class="space-y-3">'
+  + '<input id="si-cls" type="text" placeholder="Sinif (ornek: 5-A)" list="classList"/>'
+  + '<datalist id="classList">' + classes.map(function(c){ return '<option value="'+escHtml(c)+'">'; }).join('') + '</datalist>'
+  + '<input id="si-no" type="text" placeholder="Ogrenci Numarasi"/>'
+  + '<input id="si-name" type="text" placeholder="Ad Soyad"/>'
+  + '<button class="btn-primary w-full" onclick="addStudentSingle()">Ogrenci Ekle</button>'
+  + '</div></div>'
+  + '<div class="card"><h2 class="font-bold text-gray-700 mb-2">Toplu Ekle (Excel/Word\'den Yapistir)</h2>'
+  + '<p class="text-xs text-gray-400 mb-3">Her satir bir ogrenci: <code class="bg-gray-100 px-1 rounded">Sinif TAB No TAB Ad Soyad</code> ya da sadece <code class="bg-gray-100 px-1 rounded">No TAB Ad Soyad</code></p>'
+  + '<input id="bulk-cls" type="text" placeholder="Sinif (toplu icin, istege bagli)" class="mb-2" list="classList2"/>'
+  + '<datalist id="classList2">' + classes.map(function(c){ return '<option value="'+escHtml(c)+'">'; }).join('') + '</datalist>'
+  + '<textarea id="bulk-data" rows="6" placeholder="Excel\'den kopyalayip yapistirin..."></textarea>'
+  + '<button class="btn-primary w-full mt-3" onclick="addStudentsBulk()">Toplu Ekle</button>'
+  + '</div></div>'
+  + '<div class="card"><div class="flex flex-wrap gap-3 items-center mb-4"><h2 class="font-bold text-gray-700">Ogrenci Listesi</h2>'
+  + '<select id="filter-cls" class="w-auto" onchange="renderStudentTable()"><option value="">Tum Siniflar</option>'
+  + classes.map(function(c){ return '<option value="'+escHtml(c)+'">'+escHtml(c)+'</option>'; }).join('')
+  + '</select><span id="student-count" class="badge badge-blue">'+students.length+' ogrenci</span></div>'
+  + '<div class="overflow-x-auto"><table><thead><tr><th>Sinif</th><th>No</th><th>Ad Soyad</th><th class="no-print">Islem</th></tr></thead><tbody id="studentTable"></tbody></table></div></div>';
+  renderStudentTable();
+}
+
+function renderStudentTable(){
+  var filterCls = (document.getElementById('filter-cls') || {}).value || '';
+  var filtered = filterCls ? students.filter(function(s){ return s.cls===filterCls; }) : students;
+  var tbody = document.getElementById('studentTable');
+  var cnt = document.getElementById('student-count');
+  if(cnt) cnt.textContent = filtered.length + ' ogrenci';
+  if(!tbody) return;
+  if(!filtered.length){ tbody.innerHTML='<tr><td colspan="4" class="text-center text-gray-400 py-8">Henuz ogrenci eklenmedi</td></tr>'; return; }
+  tbody.innerHTML = filtered.map(function(s){
+    return '<tr><td><span class="badge badge-purple">'+escHtml(s.cls)+'</span></td>'
+    +'<td>'+escHtml(s.no)+'</td><td class="font-medium">'+escHtml(s.name)+'</td>'
+    +'<td class="no-print"><button class="btn-sm btn-primary mr-1" onclick="editStudent(\''+s.id+'\')">Duzenle</button>'
+    +'<button class="btn-sm btn-danger" onclick="deleteStudent(\''+s.id+'\')">Sil</button></td></tr>';
+  }).join('');
+}
+
+function addStudentSingle(){
+  var cls = document.getElementById('si-cls').value.trim();
+  var no = document.getElementById('si-no').value.trim();
+  var name = document.getElementById('si-name').value.trim();
+  if(!cls||!name){ toast('Sinif ve Ad Soyad zorunlu!','error'); return; }
+  students.push({ id:genId(), cls:cls, no:no, name:name });
+  save(); toast('Ogrenci eklendi');
+  renderStudents();
+}
+
+function addStudentsBulk(){
+  var bulkCls = document.getElementById('bulk-cls').value.trim();
+  var raw = document.getElementById('bulk-data').value.trim();
+  if(!raw){ toast('Veri bos!','error'); return; }
+  var lines = raw.split('\n').filter(function(l){ return l.trim(); });
+  var added = 0;
+  lines.forEach(function(line){
+    var parts = line.split(/\t|;/).map(function(p){ return p.trim(); }).filter(Boolean);
+    var cls, no, name;
+    if(parts.length>=3){ cls=parts[0]; no=parts[1]; name=parts.slice(2).join(' '); }
+    else if(parts.length===2){ cls=bulkCls||'Belirtilmedi'; no=parts[0]; name=parts[1]; }
+    else if(parts.length===1){ cls=bulkCls||'Belirtilmedi'; no=''; name=parts[0]; }
+    else return;
+    if(!name) return;
+    students.push({ id:genId(), cls:cls, no:no, name:name });
+    added++;
+  });
+  save(); toast(added+' ogrenci eklendi');
+  renderStudents();
+}
+
+function editStudent(id){
+  var s = students.find(function(x){ return x.id===id; });
+  if(!s) return;
+  var classes = getClasses();
+  openModal('<h2 class="text-xl font-bold mb-4">Ogrenci Duzenle</h2><div class="space-y-3">'
+    +'<input id="e-cls" type="text" value="'+escHtml(s.cls)+'" placeholder="Sinif" list="eClassList"/>'
+    +'<datalist id="eClassList">'+classes.map(function(c){ return '<option value="'+escHtml(c)+'">'; }).join('')+'</datalist>'
+    +'<input id="e-no" type="text" value="'+escHtml(s.no)+'" placeholder="No"/>'
+    +'<input id="e-name" type="text" value="'+escHtml(s.name)+'" placeholder="Ad Soyad"/>'
+    +'<div class="flex gap-3 pt-2">'
+    +'<button class="btn-primary flex-1" onclick="saveEditStudent(\''+id+'\')">Kaydet</button>'
+    +'<button class="btn-secondary flex-1" onclick="closeModal()">Iptal</button></div></div>');
+}
+
+function saveEditStudent(id){
+  var s = students.find(function(x){ return x.id===id; });
+  if(!s) return;
+  s.cls = document.getElementById('e-cls').value.trim();
+  s.no = document.getElementById('e-no').value.trim();
+  s.name = document.getElementById('e-name').value.trim();
+  if(!s.cls||!s.name){ toast('Sinif ve isim zorunlu!','error'); return; }
+  save(); toast('Guncellendi'); closeModal(); renderStudents();
+}
+
+function deleteStudent(id){
+  if(!confirm('Bu ogrenciyi silmek istediginizden emin misiniz?')) return;
+  students = students.filter(function(s){ return s.id!==id; });
+  evaluations = evaluations.map(function(ev){ ev.scores=ev.scores.filter(function(sc){ return sc.studentId!==id; }); return ev; });
+  save(); toast('Ogrenci silindi'); renderStudents();
+}
+
+// ==================== PAGE: ACTIVITIES ====================
+function renderActivities(){
+  var el = document.getElementById('page-activities');
+  var classes = getClasses();
+  var html = '<div class="mb-6 flex items-center justify-between flex-wrap gap-3"><div>'
+    +'<h1 class="text-2xl font-bold text-gray-800">Etkinlik Yonetimi</h1>'
+    +'<p class="text-gray-500 text-sm mt-1">Etkinlik tanimla, kriter belirle</p></div>'
+    +'<button class="btn-primary no-print" onclick="openActivityModal(null)">+ Yeni Etkinlik</button></div>';
+  if(!activities.length){
+    html += '<div class="card text-center py-12 text-gray-400">Henuz etkinlik eklenmedi.</div>';
+  } else {
+    activities.forEach(function(a){
+      html += '<div class="card"><div class="flex items-start justify-between flex-wrap gap-3">'
+        +'<div class="flex-1"><div class="flex items-center gap-2 flex-wrap mb-1">'
+        +'<h3 class="font-bold text-gray-800 text-lg">'+escHtml(a.name)+'</h3>'
+        +'<span class="badge badge-blue">'+a.maxScore+' puan</span></div>'
+        +'<div class="text-sm text-gray-500 mb-2">Hedef: '+(a.targetAll?'Tum Sinif/Ogrenciler':(a.targetClasses&&a.targetClasses.length?'Siniflar: '+a.targetClasses.join(', '):'Belirli ogrenciler'))+'</div>'
+        +'<div class="flex flex-wrap gap-2 mb-2">'
+        +(a.criteria||[]).map(function(c){ return '<span class="badge badge-green">'+escHtml(c.name)+': '+c.points+'p</span>'; }).join('')
+        +'</div>'+(a.description?'<p class="text-sm text-gray-500 italic">'+escHtml(a.description)+'</p>':'')
+        +'</div><div class="flex gap-2 no-print">'
+        +'<button class="btn-sm btn-primary" onclick="openActivityModal(\''+a.id+'\')">Duzenle</button>'
+        +'<button class="btn-sm btn-danger" onclick="deleteActivity(\''+a.id+'\')">Sil</button>'
+        +'</div></div></div>';
+    });
+  }
+  el.innerHTML = html;
+}
+
+function openActivityModal(id){
+  var classes = getClasses();
+  var a = id ? activities.find(function(x){ return x.id===id; }) : null;
+  var criteria = a ? a.criteria : [{id:genId(), name:'', points:''}];
+  var isEdit = !!a;
+
+  var critHtml = criteria.map(function(c, i){
+    return '<div class="flex gap-2 items-center criteria-row">'
+      +'<input type="text" class="crit-name flex-1" placeholder="Kriter adi (ornek: Sunum)" value="'+escHtml(c.name)+'"/>'
+      +'<input type="number" class="crit-pts w-24" placeholder="Puan" value="'+c.points+'" min="1" max="100"/>'
+      +'<button class="btn-danger btn-sm" onclick="removeCriteria(this)">x</button></div>';
+  }).join('');
+
+  var classCheckboxes = classes.map(function(c){
+    var checked = a&&a.targetClasses&&a.targetClasses.indexOf(c)>=0 ? 'checked' : '';
+    return '<label class="flex items-center gap-1 bg-gray-50 px-3 py-1.5 rounded-lg cursor-pointer border hover:bg-indigo-50">'
+      +'<input type="checkbox" value="'+escHtml(c)+'" '+checked+'/><span class="text-sm">'+escHtml(c)+'</span></label>';
+  }).join('');
+
+  var targetVal = a&&!a.targetAll&&a.targetClasses&&a.targetClasses.length ? 'classes' : 'all';
+
+  openModal('<h2 class="text-xl font-bold mb-4">'+(isEdit?'Etkinligi Duzenle':'Yeni Etkinlik')+'</h2>'
+    +'<div class="space-y-4">'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-1">Etkinlik Adi</label>'
+    +'<input id="act-name" type="text" value="'+(a?escHtml(a.name):'')+'" placeholder="Etkinlik adi..."/></div>'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-1">Aciklama (istege bagli)</label>'
+    +'<input id="act-desc" type="text" value="'+(a?escHtml(a.description||''):'')+'" placeholder="Kisa aciklama..."/></div>'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-1">Hedef Sinif/Ogrenciler</label>'
+    +'<select id="act-target" onchange="toggleClassSelect()" class="mb-2">'
+    +'<option value="all" '+(targetVal==='all'?'selected':'')+'>Tum Ogrenciler</option>'
+    +'<option value="classes" '+(targetVal==='classes'?'selected':'')+'>Belirli Siniflar</option>'
+    +'</select>'
+    +'<div id="classSelectWrap" class="'+(targetVal==='all'?'hidden':'')+'"><div class="flex flex-wrap gap-2" id="classCheckboxes">'+classCheckboxes+'</div></div></div>'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-2">Degerlendirme Kriterleri</label>'
+    +'<div id="criteriaList" class="space-y-2">'+critHtml+'</div>'
+    +'<button class="btn-secondary btn-sm mt-2" onclick="addCriteriaRow()">+ Kriter Ekle</button></div>'
+    +'<div class="flex gap-3 pt-2">'
+    +'<button class="btn-primary flex-1" onclick="saveActivity(\''+(isEdit?id:'null')+'\')">Kaydet</button>'
+    +'<button class="btn-secondary flex-1" onclick="closeModal()">Iptal</button></div></div>');
+}
+
+function toggleClassSelect(){
+  var v = document.getElementById('act-target').value;
+  document.getElementById('classSelectWrap').classList.toggle('hidden', v==='all');
+}
+
+function addCriteriaRow(){
+  var list = document.getElementById('criteriaList');
+  var div = document.createElement('div');
+  div.className = 'flex gap-2 items-center criteria-row';
+  div.innerHTML = '<input type="text" class="crit-name flex-1" placeholder="Kriter adi"/><input type="number" class="crit-pts w-24" placeholder="Puan" min="1" max="100"/><button class="btn-danger btn-sm" onclick="removeCriteria(this)">x</button>';
+  list.appendChild(div);
+}
+
+function removeCriteria(btn){
+  var rows = document.querySelectorAll('.criteria-row');
+  if(rows.length<=1){ toast('En az bir kriter olmali','warn'); return; }
+  btn.closest('.criteria-row').remove();
+}
+
+function saveActivity(id){
+  var name = document.getElementById('act-name').value.trim();
+  if(!name){ toast('Etkinlik adi zorunlu!','error'); return; }
+  var desc = document.getElementById('act-desc').value.trim();
+  var targetAll = document.getElementById('act-target').value==='all';
+  var targetClasses = targetAll ? [] : Array.from(document.querySelectorAll('#classCheckboxes input:checked')).map(function(i){ return i.value; });
+  var criteria = Array.from(document.querySelectorAll('.criteria-row')).map(function(r){
+    return { id:genId(), name:r.querySelector('.crit-name').value.trim(), points:parseInt(r.querySelector('.crit-pts').value)||0 };
+  }).filter(function(c){ return c.name&&c.points>0; });
+  if(!criteria.length){ toast('En az bir gecerli kriter ekleyin!','error'); return; }
+  var maxScore = criteria.reduce(function(s,c){ return s+c.points; }, 0);
+  if(id && id!=='null'){
+    var a = activities.find(function(x){ return x.id===id; });
+    if(a){ a.name=name; a.description=desc; a.targetAll=targetAll; a.targetClasses=targetClasses; a.criteria=criteria; a.maxScore=maxScore; }
+  } else {
+    activities.push({ id:genId(), name:name, description:desc, targetAll:targetAll, targetClasses:targetClasses, criteria:criteria, maxScore:maxScore });
+  }
+  save(); toast('Etkinlik kaydedildi'); closeModal(); renderActivities();
+}
+
+function deleteActivity(id){
+  if(!confirm('Bu etkinligi silmek istediginizden emin misiniz?')) return;
+  activities = activities.filter(function(a){ return a.id!==id; });
+  evaluations = evaluations.filter(function(e){ return e.activityId!==id; });
+  save(); toast('Etkinlik silindi'); renderActivities();
+}
+
+// ==================== PAGE: EVALUATION ====================
+function renderEvaluation(){
+  var el = document.getElementById('page-evaluation');
+  var classes = getClasses();
+  el.innerHTML = '<div class="mb-6"><h1 class="text-2xl font-bold text-gray-800">Etkinlik Degerlendirme</h1>'
+    +'<p class="text-gray-500 text-sm mt-1">Ogrenci veya sinif bazli degerlendirme yapin</p></div>'
+    +'<div class="card"><div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-1">Etkinlik Sec</label>'
+    +'<select id="eval-act" onchange="loadEvalStudents()"><option value="">-- Etkinlik Secin --</option>'
+    +activities.map(function(a){ return '<option value="'+a.id+'">'+escHtml(a.name)+'</option>'; }).join('')
+    +'</select></div>'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-1">Sinif Filtrele</label>'
+    +'<select id="eval-cls" onchange="loadEvalStudents()"><option value="">Tum Siniflar</option>'
+    +classes.map(function(c){ return '<option value="'+escHtml(c)+'">'+escHtml(c)+'</option>'; }).join('')
+    +'</select></div></div>'
+    +'<div id="evalStudentArea"></div></div>'
+    +'<div class="card mt-4"><h2 class="font-bold text-gray-700 mb-4">Kayitli Degerlendirmeler</h2><div id="savedEvals"></div></div>';
+  renderSavedEvals();
+}
+
+function loadEvalStudents(){
+  var actId = document.getElementById('eval-act').value;
+  var cls = document.getElementById('eval-cls').value;
+  var area = document.getElementById('evalStudentArea');
+  if(!actId){ area.innerHTML=''; return; }
+  var act = activities.find(function(a){ return a.id===actId; });
+  if(!act){ area.innerHTML=''; return; }
+  var studs = cls ? students.filter(function(s){ return s.cls===cls; }) : students.slice();
+  if(!act.targetAll && act.targetClasses && act.targetClasses.length){
+    studs = studs.filter(function(s){ return act.targetClasses.indexOf(s.cls)>=0; });
+  }
+  if(!studs.length){ area.innerHTML='<p class="text-gray-400 text-center py-6">Bu sinif/etkinlik icin ogrenci bulunamadi</p>'; return; }
+
+  var critHeaders = act.criteria.map(function(c){
+    return '<th>'+escHtml(c.name)+'<br><span class="font-normal text-indigo-200 text-xs">/'+c.points+'p</span></th>';
+  }).join('');
+
+  var rows = studs.map(function(s){
+    var existEval = evaluations.find(function(e){ return e.activityId===actId&&e.studentId===s.id; });
+    var critInputs = act.criteria.map(function(c){
+      var sc = existEval ? existEval.scores.find(function(x){ return x.criteriaId===c.id; }) : null;
+      return '<td><input type="number" class="score-input eval-score" data-sid="'+s.id+'" data-cid="'+c.id+'" data-max="'+c.points+'" min="0" max="'+c.points+'" value="'+(sc?sc.value:'')+'" placeholder="0" oninput="updateTotal(\''+s.id+'\',\''+actId+'\')"/></td>';
+    }).join('');
+    var tot = calcTotal(existEval, act);
+    return '<tr data-sid="'+s.id+'">'
+      +'<td><input type="checkbox" class="checkbox-student eval-cb" data-sid="'+s.id+'"/></td>'
+      +'<td><span class="badge badge-purple">'+escHtml(s.cls)+'</span></td>'
+      +'<td>'+escHtml(s.no)+'</td><td class="font-medium">'+escHtml(s.name)+'</td>'
+      +critInputs
+      +'<td id="total-'+s.id+'" class="font-bold text-indigo-700">'+tot+' / '+act.maxScore+'</td></tr>';
+  }).join('');
+
+  area.innerHTML = '<div class="flex gap-2 mb-3 flex-wrap">'
+    +'<button class="btn-secondary btn-sm" onclick="selectAllEvalStudents(true)">Tumunu Sec</button>'
+    +'<button class="btn-secondary btn-sm" onclick="selectAllEvalStudents(false)">Secimi Kaldir</button></div>'
+    +'<div class="overflow-x-auto"><table><thead><tr>'
+    +'<th style="width:36px"><input type="checkbox" class="checkbox-student" onchange="toggleAllEval(this)"/></th>'
+    +'<th>Sinif</th><th>No</th><th>Ad Soyad</th>'+critHeaders+'<th>Toplam</th></tr></thead>'
+    +'<tbody id="evalStudentRows">'+rows+'</tbody></table></div>'
+    +'<div class="flex gap-3 mt-4 flex-wrap no-print">'
+    +'<button class="btn-success" onclick="saveEvaluations()">Secilenler Kaydet</button>'
+    +'<button class="btn-danger" onclick="deleteSelectedEvals()">Secilenler Sil</button></div>';
+}
+
+function calcTotal(ev, act){
+  if(!ev) return '-';
+  var t=0;
+  act.criteria.forEach(function(c){ var sc=ev.scores.find(function(x){ return x.criteriaId===c.id; }); if(sc) t+=Number(sc.value||0); });
+  return t;
+}
+
+function updateTotal(sid, actId){
+  var act = activities.find(function(a){ return a.id===actId; });
+  if(!act) return;
+  var total=0;
+  act.criteria.forEach(function(c){
+    var inp = document.querySelector('.eval-score[data-sid="'+sid+'"][data-cid="'+c.id+'"]');
+    if(inp) total+=Math.min(Number(inp.value||0),c.points);
+  });
+  var tdEl = document.getElementById('total-'+sid);
+  if(tdEl) tdEl.textContent = total+' / '+act.maxScore;
+}
+
+function toggleAllEval(cb){
+  document.querySelectorAll('.eval-cb').forEach(function(c){ c.checked=cb.checked; });
+}
+
+function selectAllEvalStudents(v){
+  document.querySelectorAll('.eval-cb').forEach(function(c){ c.checked=v; });
+}
+
+function saveEvaluations(){
+  var actId = document.getElementById('eval-act').value;
+  var act = activities.find(function(a){ return a.id===actId; });
+  if(!actId||!act){ toast('Etkinlik secin!','error'); return; }
+  var selected = Array.from(document.querySelectorAll('.eval-cb:checked')).map(function(c){ return c.dataset.sid; });
+  if(!selected.length){ toast('Ogrenci secin!','warn'); return; }
+  var saved=0;
+  selected.forEach(function(sid){
+    var scores = act.criteria.map(function(c){
+      var inp = document.querySelector('.eval-score[data-sid="'+sid+'"][data-cid="'+c.id+'"]');
+      return { criteriaId:c.id, value: inp ? Math.min(Number(inp.value||0),c.points) : 0 };
+    });
+    var idx = evaluations.findIndex(function(e){ return e.activityId===actId&&e.studentId===sid; });
+    if(idx>=0){ evaluations[idx].scores=scores; evaluations[idx].date=new Date().toLocaleDateString('tr-TR'); }
+    else evaluations.push({ id:genId(), activityId:actId, studentId:sid, scores:scores, date:new Date().toLocaleDateString('tr-TR') });
+    saved++;
+  });
+  save(); toast(saved+' ogrenci degerlendirmesi kaydedildi');
+  loadEvalStudents(); renderSavedEvals();
+}
+
+function deleteSelectedEvals(){
+  var actId = document.getElementById('eval-act').value;
+  if(!actId){ toast('Etkinlik secin!','error'); return; }
+  var selected = Array.from(document.querySelectorAll('.eval-cb:checked')).map(function(c){ return c.dataset.sid; });
+  if(!selected.length){ toast('Ogrenci secin!','warn'); return; }
+  if(!confirm(selected.length+' ogrencinin degerlendirmesi silinecek. Emin misiniz?')) return;
+  evaluations = evaluations.filter(function(e){ return !(e.activityId===actId&&selected.indexOf(e.studentId)>=0); });
+  save(); toast('Degerlendirmeler silindi'); loadEvalStudents(); renderSavedEvals();
+}
+
+function renderSavedEvals(){
+  var el = document.getElementById('savedEvals');
+  if(!el) return;
+  if(!evaluations.length){ el.innerHTML='<p class="text-gray-400 text-sm">Henuz degerlendirme kaydedilmedi</p>'; return; }
+  var grouped = {};
+  evaluations.forEach(function(e){ if(!grouped[e.activityId]) grouped[e.activityId]=[]; grouped[e.activityId].push(e); });
+  var html = '';
+  Object.keys(grouped).forEach(function(actId){
+    var evs = grouped[actId];
+    var act = activities.find(function(a){ return a.id===actId; });
+    if(!act) return;
+    html += '<div class="mb-4"><h3 class="font-semibold text-gray-700 mb-2">'+escHtml(act.name)
+      +' <span class="badge badge-blue">'+evs.length+' ogrenci</span></h3>'
+      +'<div class="overflow-x-auto"><table><thead><tr>'
+      +'<th>Sinif</th><th>No</th><th>Ad Soyad</th><th>Toplam Puan</th><th>Yuzde</th><th>Tarih</th><th class="no-print">Sil</th>'
+      +'</tr></thead><tbody>';
+    evs.forEach(function(ev){
+      var s = students.find(function(x){ return x.id===ev.studentId; });
+      if(!s) return;
+      var total = ev.scores.reduce(function(t,sc){ return t+Number(sc.value||0); }, 0);
+      var pct = act.maxScore>0 ? Math.round(total/act.maxScore*100) : 0;
+      var badge = pct>=85?'badge-green':pct>=60?'badge-blue':pct>=40?'badge-yellow':'badge-red';
+      html += '<tr><td><span class="badge badge-purple">'+escHtml(s.cls)+'</span></td>'
+        +'<td>'+escHtml(s.no)+'</td><td>'+escHtml(s.name)+'</td>'
+        +'<td class="font-bold">'+total+' / '+act.maxScore+'</td>'
+        +'<td><span class="badge '+badge+'">%'+pct+'</span></td>'
+        +'<td class="text-gray-400 text-xs">'+(ev.date||'')+'</td>'
+        +'<td class="no-print"><button class="btn-danger btn-sm" onclick="deleteSingleEval(\''+ev.id+'\')">Sil</button></td></tr>';
+    });
+    html += '</tbody></table></div></div>';
+  });
+  el.innerHTML = html;
+}
+
+function deleteSingleEval(id){
+  if(!confirm('Bu degerlendirmeyi silmek istediginizden emin misiniz?')) return;
+  evaluations = evaluations.filter(function(e){ return e.id!==id; });
+  save(); toast('Silindi'); renderSavedEvals();
+  if(currentPage==='evaluation') loadEvalStudents();
+}
+
+// ==================== PAGE: REPORTS ====================
+var chartInstances = {};
+
+function renderReports(){
+  var el = document.getElementById('page-reports');
+  var classes = getClasses();
+  el.innerHTML = '<div class="mb-6 flex items-center justify-between flex-wrap gap-3 no-print">'
+    +'<div><h1 class="text-2xl font-bold text-gray-800">Raporlama</h1>'
+    +'<p class="text-gray-500 text-sm mt-1">Etkinlik bazli detayli analiz ve karsilastirma</p></div>'
+    +'<div class="flex gap-2 flex-wrap">'
+    +'<button class="btn-primary" onclick="exportPDF()">PDF Indir</button>'
+    +'<button class="btn-secondary" onclick="window.print()">Yazdir</button></div></div>'
+    +'<div class="card no-print"><div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-1">Etkinlik Sec</label>'
+    +'<select id="rep-act" onchange="buildReport()"><option value="">-- Etkinlik Secin --</option>'
+    +activities.map(function(a){ return '<option value="'+a.id+'">'+escHtml(a.name)+'</option>'; }).join('')
+    +'</select></div>'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-1">Sinif</label>'
+    +'<select id="rep-cls" onchange="buildReport()"><option value="">Tum Siniflar</option>'
+    +classes.map(function(c){ return '<option value="'+escHtml(c)+'">'+escHtml(c)+'</option>'; }).join('')
+    +'</select></div>'
+    +'<div><label class="text-sm font-semibold text-gray-600 block mb-1">Bireysel Ogrenci</label>'
+    +'<select id="rep-stud" onchange="buildReport()"><option value="">Tum Ogrenciler</option></select></div>'
+    +'</div></div>'
+    +'<div id="reportArea"><div class="card text-center py-12 text-gray-400">Raporlamak icin bir etkinlik secin</div></div>';
+}
+
+function buildReport(){
+  var actId = document.getElementById('rep-act').value;
+  var cls = document.getElementById('rep-cls').value;
+  var studId = document.getElementById('rep-stud').value;
+  var area = document.getElementById('reportArea');
+
+  var studSel = document.getElementById('rep-stud');
+  var studsForClass = cls ? students.filter(function(s){ return s.cls===cls; }) : students;
+  var currStud = studSel.value;
+  studSel.innerHTML = '<option value="">Tum Ogrenciler</option>'
+    +studsForClass.map(function(s){ return '<option value="'+s.id+'" '+(s.id===currStud?'selected':'')+'>'+escHtml(s.name)+' ('+escHtml(s.cls)+')</option>'; }).join('');
+
+  if(!actId){ area.innerHTML='<div class="card text-center py-12 text-gray-400">Raporlamak icin bir etkinlik secin</div>'; return; }
+  var act = activities.find(function(a){ return a.id===actId; });
+  if(!act) return;
+
+  var filtStudents = cls ? students.filter(function(s){ return s.cls===cls; }) : students.slice();
+  if(!act.targetAll && act.targetClasses && act.targetClasses.length){
+    filtStudents = filtStudents.filter(function(s){ return act.targetClasses.indexOf(s.cls)>=0; });
+  }
+  if(studId) filtStudents = filtStudents.filter(function(s){ return s.id===studId; });
+
+  var evMap = {};
+  evaluations.filter(function(e){ return e.activityId===actId; }).forEach(function(e){ evMap[e.studentId]=e; });
+
+  var evaluated = filtStudents.filter(function(s){ return evMap[s.id]; });
+  var notEvaluated = filtStudents.filter(function(s){ return !evMap[s.id]; });
+  var totalCount = filtStudents.length;
+  var evalCount = evaluated.length;
+
+  var scores = evaluated.map(function(s){
+    var ev=evMap[s.id];
+    var t = ev.scores.reduce(function(a,sc){ return a+Number(sc.value||0); }, 0);
+    return { student:s, total:t, pct: act.maxScore>0?Math.round(t/act.maxScore*100):0, ev:ev };
+  });
+  scores.sort(function(a,b){ return b.total-a.total; });
+
+  var avgScore = scores.length ? Math.round(scores.reduce(function(a,x){ return a+x.total; },0)/scores.length) : 0;
+  var avgPct = act.maxScore>0 ? Math.round(avgScore/act.maxScore*100) : 0;
+  var highCount = scores.filter(function(x){ return x.pct>=85; }).length;
+  var midCount = scores.filter(function(x){ return x.pct>=60&&x.pct<85; }).length;
+  var lowMidCount = scores.filter(function(x){ return x.pct>=40&&x.pct<60; }).length;
+  var lowCount = scores.filter(function(x){ return x.pct<40; }).length;
+
+  // Suggestions
+  var suggestions = [];
+  if(evalCount<totalCount) suggestions.push(notEvaluated.length+' ogrenci henuz degerlendirilmedi. Degerlendirmeyi tamamlamak ogrencilerin gelisimini takip etmenize yardimci olacaktir.');
+  if(lowCount>0&&evalCount>0){
+    var pctLow = Math.round((lowCount+lowMidCount)/evalCount*100);
+    if(pctLow>=50) suggestions.push('Ogrencilerin %'+pctLow+'i bu etkinlikte basari esiginin altinda kalmistir. "'+act.name+'" konusunun sinifca tekrar edilmesi ve farkli ogretim yontemleri denenmesi onerilir.');
+    else suggestions.push(lowCount+' ogrenci bu etkinlikte guclu yasantiya sahiptir. Bireysel destek planlanmasi ve akran ogrenme yonteminden yararlanilmasi faydali olacaktir.');
+  }
+  if(avgPct>=85) suggestions.push('Sinif genel ortalamasi mukemmel duzeyde! Ogrencilerinizi tebrik edin ve bu basariyi daha ileri konularla pekistirin.');
+  else if(avgPct>=70) suggestions.push('Genel basari duzeyi iyi. Ogrencilerin ozguvenini pekistirmek icin basarilarini vurgulayan geri bildirim verin.');
+  else if(avgPct>0&&avgPct<60) suggestions.push('Konunun farkli yontemlerle (gorsel materyal, grup calismasi, oyunlastirma) yeniden islenmesi gucluklerin asiminda etkili olabilir.');
+
+  // By class
+  var byClass = {};
+  scores.forEach(function(x){
+    var c=x.student.cls;
+    if(!byClass[c]) byClass[c]={total:0,count:0};
+    byClass[c].total+=x.pct; byClass[c].count++;
+  });
+  var classLabels = Object.keys(byClass);
+  var classAvgs = classLabels.map(function(c){ return Math.round(byClass[c].total/byClass[c].count); });
+
+  // Criteria averages
+  var critLabels = act.criteria.map(function(c){ return c.name; });
+  var critAvgs = act.criteria.map(function(c){
+    if(!scores.length) return 0;
+    var avg = scores.reduce(function(a,x){
+      var sc=x.ev.scores.find(function(s){ return s.criteriaId===c.id; });
+      return a+Number(sc?sc.value:0);
+    },0)/scores.length;
+    return Math.round(avg*10)/10;
+  });
+
+  // Destroy old charts
+  Object.values(chartInstances).forEach(function(ch){ try{ch.destroy();}catch(e){} });
+  chartInstances={};
+
+  var completionPct = totalCount>0 ? Math.round(evalCount/totalCount*100) : 0;
+
+  var tableRows = scores.map(function(x,i){
+    var badge = x.pct>=85?'badge-green':x.pct>=60?'badge-blue':x.pct>=40?'badge-yellow':'badge-red';
+    var status = x.pct>=85?'Mukemmel':x.pct>=70?'Iyi':x.pct>=50?'Orta':'Gelistirilmeli';
+    var critCells = act.criteria.map(function(c){
+      var sc=x.ev.scores.find(function(s){ return s.criteriaId===c.id; });
+      return '<td>'+(sc?Number(sc.value||0):'-')+'</td>';
+    }).join('');
+    return '<tr><td class="font-bold text-gray-400">'+(i+1)+'</td>'
+      +'<td><span class="badge badge-purple">'+escHtml(x.student.cls)+'</span></td>'
+      +'<td>'+escHtml(x.student.no)+'</td><td class="font-medium">'+escHtml(x.student.name)+'</td>'
+      +critCells
+      +'<td class="font-bold text-indigo-700">'+x.total+' / '+act.maxScore+'</td>'
+      +'<td><span class="badge '+badge+'">%'+x.pct+'</span></td>'
+      +'<td><span class="badge '+badge+'">'+status+'</span></td></tr>';
+  }).join('');
+
+  var notEvRows = notEvaluated.map(function(s){
+    var emptyCells = act.criteria.map(function(){ return '<td class="text-gray-300">-</td>'; }).join('');
+    return '<tr><td class="text-gray-300">-</td>'
+      +'<td><span class="badge badge-purple">'+escHtml(s.cls)+'</span></td>'
+      +'<td>'+escHtml(s.no)+'</td><td class="font-medium text-gray-400">'+escHtml(s.name)+'</td>'
+      +emptyCells+'<td class="text-gray-300">-</td><td class="text-gray-300">-</td>'
+      +'<td><span class="badge badge-yellow">Degerlendirilmedi</span></td></tr>';
+  }).join('');
+
+  var critHeaders2 = act.criteria.map(function(c){
+    return '<th>'+escHtml(c.name)+'<br><span class="font-normal text-indigo-200 text-xs">/'+c.points+'p</span></th>';
+  }).join('');
+
+  area.innerHTML = '<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">'
+    +'<div class="stat-card border-indigo-500"><div class="text-3xl font-bold text-indigo-600">'+totalCount+'</div><div class="text-sm text-gray-500 mt-1">Toplam Ogrenci</div></div>'
+    +'<div class="stat-card border-emerald-500"><div class="text-3xl font-bold text-emerald-600">'+evalCount+'</div><div class="text-sm text-gray-500 mt-1">Degerlendirilen</div></div>'
+    +'<div class="stat-card border-amber-500"><div class="text-3xl font-bold text-amber-600">%'+avgPct+'</div><div class="text-sm text-gray-500 mt-1">Ortalama Basari</div></div>'
+    +'<div class="stat-card border-rose-500"><div class="text-3xl font-bold text-rose-600">'+notEvaluated.length+'</div><div class="text-sm text-gray-500 mt-1">Degerlendirilmemis</div></div></div>'
+    +'<div class="card mb-4"><div class="flex items-center justify-between mb-2"><span class="font-semibold text-gray-700">Tamamlanma Orani</span><span class="font-bold text-indigo-600">%'+completionPct+'</span></div>'
+    +'<div class="progress-bar"><div class="progress-fill bg-indigo-500" style="width:'+completionPct+'%"></div></div></div>'
+    +'<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">'
+    +'<div class="card"><h3 class="font-bold text-gray-700 mb-3">Basari Dagilimi</h3><canvas id="chartDist" height="200"></canvas></div>'
+    +'<div class="card"><h3 class="font-bold text-gray-700 mb-3">Kriter Ortalamalari</h3><canvas id="chartCrit" height="200"></canvas></div></div>'
+    +(classLabels.length>1?'<div class="card mb-6"><h3 class="font-bold text-gray-700 mb-3">Sinif Karsilastirmasi (Ortalama %)</h3><canvas id="chartClass" height="120"></canvas></div>':'')
+    +(suggestions.length?'<div class="card mb-6 border-l-4 border-amber-400 bg-amber-50"><h3 class="font-bold text-amber-800 mb-2">Pedagojik Oneriler</h3>'+suggestions.map(function(s){ return '<p class="text-amber-700 text-sm mb-1">- '+s+'</p>'; }).join('')+'</div>':'')
+    +'<div class="card"><h3 class="font-bold text-gray-700 mb-3">Ogrenci Detay Tablosu</h3><div class="overflow-x-auto"><table><thead><tr>'
+    +'<th>Sira</th><th>Sinif</th><th>No</th><th>Ad Soyad</th>'+critHeaders2+'<th>Toplam</th><th>%</th><th>Durum</th>'
+    +'</tr></thead><tbody>'+tableRows+notEvRows+'</tbody></table></div></div>';
+
+  setTimeout(function(){
+    var dEl = document.getElementById('chartDist');
+    if(dEl){
+      chartInstances.dist = new Chart(dEl,{
+        type:'doughnut',
+        data:{ labels:['Mukemmel (>=85%)','Iyi (60-84%)','Orta (40-59%)','Dusuk (<40%)','Degerlendirilmedi'],
+          datasets:[{ data:[highCount,midCount,lowMidCount,lowCount,notEvaluated.length],
+            backgroundColor:['#10b981','#6366f1','#f59e0b','#ef4444','#e2e8f0'],borderWidth:2 }] },
+        options:{ plugins:{legend:{position:'bottom',labels:{font:{size:11}}}}, cutout:'60%' }
+      });
+    }
+    var cEl = document.getElementById('chartCrit');
+    if(cEl&&scores.length){
+      chartInstances.crit = new Chart(cEl,{
+        type:'bar',
+        data:{ labels:critLabels,
+          datasets:[
+            { label:'Ortalama Puan', data:critAvgs, backgroundColor:'rgba(99,102,241,.7)', borderColor:'#6366f1', borderWidth:2, borderRadius:6 },
+            { label:'Max Puan', data:act.criteria.map(function(c){ return c.points; }), backgroundColor:'rgba(16,185,129,.25)', borderColor:'#10b981', borderWidth:2, borderRadius:6 }
+          ]
+        },
+        options:{ plugins:{legend:{position:'bottom'}}, scales:{y:{beginAtZero:true}} }
+      });
+    }
+    if(classLabels.length>1){
+      var clEl = document.getElementById('chartClass');
+      if(clEl){
+        chartInstances.cls = new Chart(clEl,{
+          type:'bar',
+          data:{ labels:classLabels,
+            datasets:[{ label:'Sinif Ort. (%)', data:classAvgs,
+              backgroundColor:classLabels.map(function(_,i){ return 'hsl('+(240+i*40)+',70%,60%)'; }), borderRadius:8 }]
+          },
+          options:{ plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true,max:100,ticks:{callback:function(v){ return v+'%'; }}}} }
+        });
+      }
+    }
+  }, 50);
+}
+
+// ==================== PDF EXPORT ====================
+function exportPDF(){
+  var actId = document.getElementById('rep-act') ? document.getElementById('rep-act').value : '';
+  if(!actId){ toast('Once bir etkinlik secin!','warn'); return; }
+  var act = activities.find(function(a){ return a.id===actId; });
+  if(!act) return;
+  var cls = document.getElementById('rep-cls') ? document.getElementById('rep-cls').value : '';
+
+  var jsPDF = window.jspdf.jsPDF;
+  var doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+
+  doc.setFillColor(99,102,241);
+  doc.rect(0,0,210,28,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(16); doc.setFont(undefined,'bold');
+  doc.text('ETKINLIK DEGERLENDIRME RAPORU',14,12);
+  doc.setFontSize(9); doc.setFont(undefined,'normal');
+  doc.text('Etkinlik: '+act.name+'  |  '+(cls?'Sinif: '+cls:'Tum Siniflar')+'  |  Tarih: '+new Date().toLocaleDateString('tr-TR'),14,22);
+
+  var filtStudents = cls ? students.filter(function(s){ return s.cls===cls; }) : students.slice();
+  if(!act.targetAll && act.targetClasses && act.targetClasses.length){
+    filtStudents = filtStudents.filter(function(s){ return act.targetClasses.indexOf(s.cls)>=0; });
+  }
+  var evMap={};
+  evaluations.filter(function(e){ return e.activityId===actId; }).forEach(function(e){ evMap[e.studentId]=e; });
+
+  var rows = [];
+  filtStudents.filter(function(s){ return evMap[s.id]; }).forEach(function(s){
+    var ev=evMap[s.id];
+    var t=ev.scores.reduce(function(a,sc){ return a+Number(sc.value||0); },0);
+    var row=[s.cls,s.no,s.name];
+    act.criteria.forEach(function(c){ var sc=ev.scores.find(function(x){ return x.criteriaId===c.id; }); row.push(String(sc?Number(sc.value||0):0)); });
+    row.push(String(t)); row.push(String(act.maxScore>0?Math.round(t/act.maxScore*100):0)+'%');
+    rows.push(row);
+  });
+  filtStudents.filter(function(s){ return !evMap[s.id]; }).forEach(function(s){
+    var row=[s.cls,s.no,s.name];
+    act.criteria.forEach(function(){ row.push('-'); });
+    row.push('-'); row.push('Degerlendirilmedi');
+    rows.push(row);
+  });
+
+  var headCols = ['Sinif','No','Ad Soyad'];
+  act.criteria.forEach(function(c){ headCols.push(c.name.substring(0,10)); });
+  headCols.push('Toplam'); headCols.push('%');
+
+  doc.autoTable({
+    startY:34,
+    head:[headCols],
+    body:rows,
+    styles:{fontSize:8,cellPadding:2},
+    headStyles:{fillColor:[99,102,241],textColor:255,fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[245,245,255]},
+    margin:{left:10,right:10}
+  });
+
+  var finalY = doc.lastAutoTable.finalY+8;
+  var evalStuds = filtStudents.filter(function(s){ return evMap[s.id]; });
+  var notEvStuds = filtStudents.filter(function(s){ return !evMap[s.id]; });
+  var scoresPct = evalStuds.map(function(s){ var ev=evMap[s.id]; var t=ev.scores.reduce(function(a,sc){ return a+Number(sc.value||0); },0); return act.maxScore>0?Math.round(t/act.maxScore*100):0; });
+  var avg = scoresPct.length ? Math.round(scoresPct.reduce(function(a,x){ return a+x; },0)/scoresPct.length) : 0;
+  if(finalY<270){
+    doc.setTextColor(60,60,100); doc.setFontSize(9); doc.setFont(undefined,'bold');
+    doc.text('OZET',14,finalY);
+    doc.setFont(undefined,'normal');
+    doc.text('Toplam Ogrenci: '+filtStudents.length+' | Degerlendirilen: '+evalStuds.length+' | Ort. Basari: %'+avg+' | Degerlendirilmedi: '+notEvStuds.length,14,finalY+6);
+  }
+  doc.save('rapor_'+act.name.replace(/\s+/g,'_')+'.pdf');
+  toast('PDF indirildi');
+}
+
+// ==================== UTILS ====================
+function escHtml(str){
+  if(!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ==================== DEMO DATA ====================
+function loadDemo(){
+  if(students.length||activities.length) return;
+  students = [
+    {id:'s1',cls:'5-A',no:'101',name:'Ali Yilmaz'},
+    {id:'s2',cls:'5-A',no:'102',name:'Ayse Demir'},
+    {id:'s3',cls:'5-A',no:'103',name:'Mehmet Kaya'},
+    {id:'s4',cls:'5-A',no:'104',name:'Fatma Celik'},
+    {id:'s5',cls:'5-B',no:'201',name:'Huseyin Acar'},
+    {id:'s6',cls:'5-B',no:'202',name:'Zeynep Sahin'},
+    {id:'s7',cls:'5-B',no:'203',name:'Burak Arslan'},
+    {id:'s8',cls:'6-A',no:'301',name:'Elif Koc'},
+    {id:'s9',cls:'6-A',no:'302',name:'Can Ozturk'},
+    {id:'s10',cls:'6-A',no:'303',name:'Selin Yildiz'},
+  ];
+  activities = [
+    {id:'a1',name:'Sozlu Sunum',description:'Ogrencilerin hazirligi sozlu sunumlar',targetAll:true,targetClasses:[],criteria:[{id:'c1',name:'Icerik',points:40},{id:'c2',name:'Sunum',points:30},{id:'c3',name:'Zamanlama',points:30}],maxScore:100},
+    {id:'a2',name:'Grup Projesi',description:'Takim calismasi degerlendirmesi',targetAll:false,targetClasses:['5-A','5-B'],criteria:[{id:'c4',name:'Katki',points:50},{id:'c5',name:'Isbirligi',points:50}],maxScore:100},
+  ];
+  evaluations = [
+    {id:'e1',activityId:'a1',studentId:'s1',scores:[{criteriaId:'c1',value:38},{criteriaId:'c2',value:27},{criteriaId:'c3',value:25}],date:'18.03.2026'},
+    {id:'e2',activityId:'a1',studentId:'s2',scores:[{criteriaId:'c1',value:35},{criteriaId:'c2',value:28},{criteriaId:'c3',value:29}],date:'18.03.2026'},
+    {id:'e3',activityId:'a1',studentId:'s3',scores:[{criteriaId:'c1',value:22},{criteriaId:'c2',value:18},{criteriaId:'c3',value:15}],date:'18.03.2026'},
+    {id:'e4',activityId:'a1',studentId:'s5',scores:[{criteriaId:'c1',value:30},{criteriaId:'c2',value:20},{criteriaId:'c3',value:22}],date:'18.03.2026'},
+    {id:'e5',activityId:'a1',studentId:'s6',scores:[{criteriaId:'c1',value:36},{criteriaId:'c2',value:25},{criteriaId:'c3',value:28}],date:'18.03.2026'},
+    {id:'e6',activityId:'a1',studentId:'s8',scores:[{criteriaId:'c1',value:40},{criteriaId:'c2',value:30},{criteriaId:'c3',value:30}],date:'18.03.2026'},
+    {id:'e7',activityId:'a2',studentId:'s1',scores:[{criteriaId:'c4',value:45},{criteriaId:'c5',value:40}],date:'18.03.2026'},
+    {id:'e8',activityId:'a2',studentId:'s2',scores:[{criteriaId:'c4',value:38},{criteriaId:'c5',value:42}],date:'18.03.2026'},
+    {id:'e9',activityId:'a2',studentId:'s5',scores:[{criteriaId:'c4',value:25},{criteriaId:'c5',value:30}],date:'18.03.2026'},
+    {id:'e10',activityId:'a2',studentId:'s6',scores:[{criteriaId:'c4',value:48},{criteriaId:'c5',value:46}],date:'18.03.2026'},
+  ];
+  save();
+}
+
+loadDemo();
+navigate('students');
+
+// Service Worker kaydı (PWA offline desteği)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js').then(function(reg) {
+      console.log('SW registered:', reg.scope);
+    }).catch(function(err) {
+      console.log('SW error:', err);
+    });
+  });
+}
+
+// PWA kurulum promtu
+var deferredPrompt;
+window.addEventListener('beforeinstallprompt', function(e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  var btn = document.getElementById('installBtn');
+  if (btn) btn.classList.remove('hidden');
+});
+document.addEventListener('click', function(e) {
+  if (e.target && e.target.id === 'installBtn') {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function() { deferredPrompt = null; });
+    }
+  }
+});
+</script>
+</body>
+</html>
